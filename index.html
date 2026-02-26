@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مسابقة رسلان الرمضانية</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        'ruslan-gold': '#D4AF37',
+                        'ruslan-gold-dark': '#B4941F',
+                        'ruslan-navy': '#0A192F',
+                        'ruslan-navy-light': '#112240',
+                        'ruslan-accent': '#64FFDA',
+                        'box-green': '#10B981', // أخضر
+                        'box-yellow': '#FACC15', // أصفر
+                        'box-red': '#EF4444',    // أحمر
+                        'box-purple': '#8B5CF6', // بنفسجي للفخ
+                        'box-black': '#000000',  // أسود للخطأ
+                        'box-white': '#FFFFFF',  // أبيض للصحيح
+                    },
+                    fontFamily: {
+                        sans: ['Tajawal', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'fade-in': 'fadeIn 0.5s ease-in-out',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { font-family: 'Tajawal', sans-serif; overflow-x: hidden; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        
+        #question-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background-color: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(5px);
+            align-items: center;
+            justify-content: center;
+        }
+        #question-modal.flex { display: flex !important; }
+
+        .perspective-1000 { perspective: 1000px; }
+        
+        .card-wrapper {
+            width: 90%;
+            max-width: 800px;
+            height: 600px;
+            position: relative;
+        }
+
+        .card-inner { 
+            position: relative; width: 100%; height: 100%; 
+            text-align: center; transition: transform 0.8s; 
+            transform-style: preserve-3d; 
+        }
+        
+        .card-flipped .card-inner { transform: rotateY(180deg); }
+        
+        .card-front, .card-back { 
+            position: absolute; width: 100%; height: 100%; 
+            -webkit-backface-visibility: hidden; backface-visibility: hidden; 
+            display: flex; flex-direction: column; 
+            align-items: center; 
+            border-radius: 1rem; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2); 
+            overflow: hidden;
+        }
+        
+        .card-front { justify-content: center; }
+        
+        .card-back { 
+            transform: rotateY(180deg); 
+            background: linear-gradient(135deg, #D4AF37 0%, #B4941F 100%); 
+            color: white; 
+            padding: 0;
+        }
+
+        .card-back-content {
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+        }
+        
+        .box-btn { transition: all 0.3s ease; cursor: pointer; position: relative; overflow: hidden; }
+        .box-btn:hover:not(.used) { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.2); filter: brightness(1.1); }
+        
+        /* Box Status Styles */
+        .box-btn.status-correct { background-color: #FFFFFF !important; color: black !important; border-color: #e5e7eb !important; }
+        .box-btn.status-wrong { background-color: #000000 !important; color: white !important; border-color: #374151 !important; }
+        .box-btn.status-trap { background-color: #8B5CF6 !important; color: white !important; border-color: #7C3AED !important; }
+        
+        /* Base Colors for Unused Boxes */
+        .box-green { background-color: #10B981; color: white; border-color: #059669; }
+        .box-yellow { background-color: #FACC15; color: black; border-color: #CA8A04; }
+        .box-red { background-color: #EF4444; color: white; border-color: #B91C1C; }
+
+        .modal-bg-anim { background: linear-gradient(270deg, #0A192F, #112240, #0A192F); background-size: 600% 600%; animation: bgAnimation 15s ease infinite; }
+        @keyframes bgAnimation { 0% { background-position: 0% 50% } 50% { background-position: 100% 50% } 100% { background-position: 0% 50% } }
+        .sponsor-bar { background: linear-gradient(90deg, #0A192F 0%, #112240 50%, #0A192F 100%); border-top: 2px solid #D4AF37; }
+        
+        .player-grid-btn {
+    background: rgba(255,255,255,0.2);
+    border: 2px solid rgba(255,255,255,0.5);
+    color: white;
+    padding: 12px 8px;
+    border-radius: 8px;
+    transition: 0.2s;
+    font-weight: bold;
+    font-size: 1.5rem; /* تمت إضافة هذا السطر لتكبير الخط */
+    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+    cursor: pointer;
+    user-select: none;
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.2;
+}
+        .player-grid-btn:hover { 
+            background: white; 
+            color: #0A192F; 
+            transform: scale(1.05); 
+            border-color: white;
+            z-index: 10;
+        }
+        .player-grid-btn:active {
+            transform: scale(0.95);
+        }
+
+        .card-back-content::-webkit-scrollbar { width: 8px; }
+        .card-back-content::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
+        .card-back-content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.5); border-radius: 4px; }
+
+        .stage-section-title {
+            width: 100%;
+            text-align: center;
+            padding: 10px;
+            margin: 20px 0 10px 0;
+            font-weight: bold;
+            color: #D4AF37;
+            border-bottom: 2px solid #D4AF37;
+            font-size: 1.2rem;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-gray-800 dark:text-gray-100 bg-gray-100 dark:bg-ruslan-navy transition-colors duration-300">
+
+    <button onclick="toggleDarkMode()" class="fixed top-4 left-4 z-50 bg-white dark:bg-ruslan-navy-light text-ruslan-navy dark:text-ruslan-gold p-3 rounded-full shadow-lg hover:scale-110 transition-transform border border-gray-200 dark:border-gray-700">
+        <i class="fas fa-moon dark:hidden"></i><i class="fas fa-sun hidden dark:inline"></i>
+    </button>
+
+    <div id="home-view" class="flex-grow flex flex-col items-center justify-center p-4 relative w-full max-w-7xl mx-auto transition-opacity duration-500">
+        <header class="text-center mb-8 mt-10 animate-fade-in">
+            <h1 class="text-4xl md:text-6xl font-black text-ruslan-navy dark:text-ruslan-gold mb-2 drop-shadow-md">مسابقة رسلان الرمضانية</h1>
+            <p class="text-lg text-gray-600 dark:text-gray-400">السنة الثانية</p>
+        </header>
+
+        <div class="flex flex-wrap justify-center gap-4 mb-10 animate-fade-in" style="animation-delay: 0.1s;">
+            <button onclick="showSettings()" class="bg-ruslan-navy hover:bg-ruslan-navy-light text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-2 transition-transform hover:scale-105"><i class="fas fa-cog"></i> الإعدادات</button>
+            <button onclick="showScoreboard()" class="bg-ruslan-gold hover:bg-ruslan-gold-dark text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-2 transition-transform hover:scale-105"><i class="fas fa-chart-line"></i> لوحة النتائج</button>
+            <button onclick="resetCompetition()" class="bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-2 transition-transform hover:scale-105"><i class="fas fa-trash-alt"></i> تصفير</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-5xl px-4 mb-20">
+            <div onclick="openStage('qualifiers')" class="group cursor-pointer bg-white dark:bg-ruslan-navy-light rounded-xl shadow-xl overflow-hidden hover:shadow-2xl transition-all border-b-4 border-ruslan-gold h-48 relative animate-fade-in" style="animation-delay: 0.2s;">
+                <div class="h-full flex flex-col items-center justify-center p-6">
+                    <i class="fas fa-users text-4xl text-ruslan-gold mb-4 group-hover:scale-110 transition-transform"></i>
+                    <h2 class="text-2xl font-bold mb-2">مرحلة التصفيات</h2>
+                    <span class="bg-gray-200 dark:bg-gray-700 px-3 py-1 rounded-full text-sm">84 سؤال (أحرف)</span>
+                </div>
+            </div>
+            <div onclick="openStage('semis')" class="group cursor-pointer bg-white dark:bg-ruslan-navy-light rounded-xl shadow-xl overflow-hidden hover:shadow-2xl transition-all border-b-4 border-ruslan-gold h-48 relative animate-fade-in" style="animation-delay: 0.3s;">
+                <div class="h-full flex flex-col items-center justify-center p-6">
+                    <i class="fas fa-trophy text-4xl text-ruslan-gold mb-4 group-hover:scale-110 transition-transform"></i>
+                    <h2 class="text-2xl font-bold mb-2">نصف النهائي</h2>
+                    <span class="bg-gray-200 dark:bg-gray-700 px-3 py-1 rounded-full text-sm">56 سؤال</span>
+                </div>
+            </div>
+            <div onclick="openStage('finals')" class="group cursor-pointer bg-white dark:bg-ruslan-navy-light rounded-xl shadow-xl overflow-hidden hover:shadow-2xl transition-all border-b-4 border-ruslan-gold h-48 relative animate-fade-in" style="animation-delay: 0.4s;">
+                <div class="h-full flex flex-col items-center justify-center p-6">
+                    <i class="fas fa-crown text-4xl text-ruslan-gold mb-4 group-hover:scale-110 transition-transform"></i>
+                    <h2 class="text-2xl font-bold mb-2">النهائي</h2>
+                    <span class="bg-gray-200 dark:bg-gray-700 px-3 py-1 rounded-full text-sm">28 سؤال</span>
+                </div>
+            </div>
+            <div onclick="openStage('tiebreaker')" class="group cursor-pointer bg-white dark:bg-ruslan-navy-light rounded-xl shadow-xl overflow-hidden hover:shadow-2xl transition-all border-b-4 border-ruslan-gold h-48 relative animate-fade-in" style="animation-delay: 0.5s;">
+                <div class="h-full flex flex-col items-center justify-center p-6">
+                    <i class="fas fa-balance-scale text-4xl text-ruslan-gold mb-4 group-hover:scale-110 transition-transform"></i>
+                    <h2 class="text-2xl font-bold mb-2">المرحلة الترجيحية</h2>
+                    <span class="bg-gray-200 dark:bg-gray-700 px-3 py-1 rounded-full text-sm">28 سؤال</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="settings-view" class="hidden min-h-screen flex-col items-center p-6 w-full max-w-7xl mx-auto pb-24">
+        <h2 class="text-3xl font-bold mb-6 text-ruslan-navy dark:text-ruslan-gold mt-4">إعدادات المسابقة</h2>
+        <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 p-4 rounded-lg mb-6 w-full max-w-3xl text-sm">
+            <h4 class="font-bold mb-2 text-ruslan-navy dark:text-ruslan-gold">تعليمات ملف الإكسل:</h4>
+            <p>يجب أن يحتوي ملف الإكسل على الأعمدة التالية بالترتيب (أو بنفس العناوين):</p>
+            <div class="flex gap-4 mt-2 font-mono bg-white dark:bg-black/20 p-2 rounded">
+                <span>الحرف</span> | <span>اللون</span> | <span>السؤال</span> | <span>الجواب</span>
+            </div>
+            <p class="mt-2 text-xs text-gray-500">ملاحظة: سيتم توزيع الأسئلة على المربعات حسب ترتيب الصفوف في الملف.</p>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full" id="settings-cards-container"></div>
+        <div class="flex justify-end gap-4 mt-8 w-full">
+            <button onclick="goHome()" class="px-6 py-2 rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition">رجوع</button>
+            <button onclick="saveSettings()" class="bg-ruslan-gold hover:bg-ruslan-gold-dark text-white px-8 py-2 rounded shadow-lg transition font-bold"><i class="fas fa-save ml-2"></i> حفظ الكل</button>
+        </div>
+    </div>
+
+    <div id="scoreboard-view" class="hidden min-h-screen flex-col items-center p-6 w-full max-w-6xl mx-auto pb-24">
+        <div class="flex justify-between items-center w-full mb-8">
+            <h2 class="text-3xl font-bold text-ruslan-navy dark:text-ruslan-gold">لوحة النتائج</h2>
+            <button onclick="goHome()" class="px-4 py-2 bg-gray-200 dark:bg-gray-700 rounded hover:bg-gray-300 transition"><i class="fas fa-home"></i> الرئيسية</button>
+        </div>
+        <div class="flex gap-2 mb-6 w-full overflow-x-auto pb-2">
+            <button onclick="renderScoreboard('qualifiers')" class="sb-tab flex-1 px-4 py-3 rounded-lg bg-white dark:bg-ruslan-navy-light shadow hover:bg-ruslan-gold hover:text-white transition font-bold border-b-4 border-ruslan-gold">التصفيات</button>
+            <button onclick="renderScoreboard('semis')" class="sb-tab flex-1 px-4 py-3 rounded-lg bg-white dark:bg-ruslan-navy-light shadow hover:bg-blue-500 hover:text-white transition font-bold border-b-4 border-blue-500">نصف النهائي</button>
+            <button onclick="renderScoreboard('finals')" class="sb-tab flex-1 px-4 py-3 rounded-lg bg-white dark:bg-ruslan-navy-light shadow hover:bg-purple-500 hover:text-white transition font-bold border-b-4 border-purple-500">النهائي</button>
+            <button onclick="renderScoreboard('tiebreaker')" class="sb-tab flex-1 px-4 py-3 rounded-lg bg-white dark:bg-ruslan-navy-light shadow hover:bg-red-500 hover:text-white transition font-bold border-b-4 border-red-500">الترجيحية</button>
+        </div>
+        <div id="scores-container" class="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+    </div>
+
+    <div id="stage-view" class="hidden min-h-screen flex-col p-4 w-full">
+        <div class="flex justify-between items-center mb-6 w-full max-w-7xl mx-auto">
+            <button onclick="goHome()" class="bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 text-gray-800 dark:text-white px-4 py-2 rounded-lg flex items-center gap-2 transition"><i class="fas fa-home"></i> خروج</button>
+            <h2 id="stage-title" class="text-2xl md:text-3xl font-bold text-ruslan-navy dark:text-ruslan-gold"></h2>
+            <div class="flex gap-2">
+                 <button onclick="showScoreboard()" class="px-3 py-1 bg-ruslan-gold text-white rounded-full text-sm font-bold shadow hover:bg-ruslan-gold-dark transition"><i class="fas fa-chart-line"></i> النتائج</button>
+            </div>
+        </div>
+        
+        <div id="points-legend" class="w-full max-w-7xl mx-auto mb-4 flex flex-wrap gap-4 justify-center text-sm font-bold">
+            </div>
+
+        <div id="grid-container" class="w-full max-w-7xl mx-auto pb-24"></div>
+        
+        <div id="no-questions-msg" class="hidden w-full text-center py-20">
+            <i class="fas fa-folder-open text-6xl text-gray-300 mb-4"></i>
+            <p class="text-xl text-gray-500">لم يتم رفع أسئلة لهذا القسم بعد.</p>
+            <button onclick="showSettings()" class="mt-4 text-ruslan-gold hover:underline">الذهاب للإعدادات لرفع الأسئلة</button>
+        </div>
+    </div>
+
+    <div id="question-modal">
+        <div class="card-wrapper perspective-1000">
+            <div id="card-inner" class="card-inner">
+                <div class="card-front bg-white dark:bg-ruslan-navy-light border-4 border-ruslan-gold">
+                      <div class="absolute top-0 right-0 w-32 h-32 bg-ruslan-gold/10 rounded-bl-full"></div>
+                      <div class="absolute bottom-0 left-0 w-32 h-32 bg-ruslan-gold/10 rounded-tr-full"></div>
+                      <div class="z-10 text-center p-4">
+                        <i class="fas fa-question-circle text-8xl text-ruslan-gold mb-6 animate-bounce"></i>
+                        <h2 class="text-4xl font-bold text-ruslan-navy dark:text-white mb-2">هل أنتم جاهزون؟</h2>
+                        <p id="box-points-display" class="text-xl text-gray-500 font-bold mb-6">قيمة السؤال</p>
+                        <button onclick="revealQuestion()" id="reveal-btn" class="bg-ruslan-navy hover:bg-ruslan-navy-light text-white text-xl px-12 py-4 rounded-full shadow-lg transition transform hover:scale-105 select-none cursor-pointer relative z-50">
+                            أظهر السؤال
+                        </button>
+                      </div>
+                </div>
+                
+                <div class="card-back modal-bg-anim border-4 border-ruslan-gold">
+                    <button onclick="closeModal()" class="absolute top-4 left-4 text-white/50 hover:text-white text-2xl z-50"><i class="fas fa-times"></i></button>
+                    <div class="absolute top-4 right-4 z-50">
+                         <div id="timer-circle" class="w-16 h-16 rounded-full border-4 border-white flex items-center justify-center text-2xl font-bold shadow-lg bg-black/20 backdrop-blur-sm">30</div>
+                    </div>
+                    
+                    <div class="card-back-content">
+                        <div class="w-full flex flex-col items-center min-h-full pt-10 pb-4">
+                            <h3 id="q-label" class="text-xl text-ruslan-gold mb-4 font-bold tracking-wide">السؤال:</h3>
+                            
+                            <div id="question-area" class="w-full text-center mb-6">
+                                <p id="question-text" class="text-5xl md:text-6xl font-bold leading-relaxed drop-shadow-md">...</p>
+                            </div>
+
+                            <div id="answer-section" class="hidden w-full flex flex-col items-center animate-fade-in flex-grow">
+                                <div class="bg-white/10 rounded-xl p-4 w-full mb-6 border border-white/20 text-center">
+                                    <h4 class="text-sm text-ruslan-accent mb-1">الإجابة:</h4>
+                                    <p id="answer-text" class="text-4xl font-bold text-white"></p>
+                                </div>
+
+                                <div id="judge-buttons" class="flex gap-4 justify-center w-full mb-4">
+                                    <button onclick="handleDecision('correct')" class="flex-1 bg-green-500 hover:bg-green-600 text-white py-3 rounded-lg font-bold text-lg shadow-lg transition">
+                                        <i class="fas fa-check"></i> صح
+                                    </button>
+                                    <button onclick="handleDecision('wrong')" class="flex-1 bg-red-500 hover:bg-red-600 text-white py-3 rounded-lg font-bold text-lg shadow-lg transition">
+                                        <i class="fas fa-times"></i> خطأ
+                                    </button>
+                                </div>
+
+                                <div id="player-selector" class="hidden w-full flex-col items-center w-full">
+                                    <h4 id="selector-title" class="text-lg font-bold text-white mb-3">اختر المتسابق:</h4>
+                                    <div id="players-grid" class="grid grid-cols-2 gap-3 w-full mb-4"></div>
+                                    <button onclick="resetDecision()" class="mt-2 text-sm text-gray-300 underline mb-4">رجوع</button>
+                                </div>
+                            </div>
+
+                            <div id="pre-answer-actions" class="mt-auto w-full flex justify-center gap-4 pt-4">
+                                <button id="show-answer-btn" onclick="showAnswer()" class="bg-white text-ruslan-navy hover:bg-gray-200 px-6 py-2 rounded-full font-bold shadow-lg transition"><i class="fas fa-eye"></i> عرض الإجابة</button>
+                                <button onclick="stopTimer()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-full shadow-lg transition"><i class="fas fa-stop"></i> إيقاف الوقت</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="sponsor-bar text-white py-3 px-6 text-center fixed bottom-0 w-full z-40 shadow-lg">
+        <div class="flex items-center justify-center gap-3">
+            <span class="text-ruslan-gold text-lg"><i class="fas fa-star"></i></span>
+            <p class="font-bold text-sm md:text-base tracking-wider">الراعي الرسمي للمسابقة: <span class="text-ruslan-gold font-black text-lg">رسلان RS</span></p>
+            <span class="text-ruslan-gold text-lg"><i class="fas fa-star"></i></span>
+        </div>
+    </footer>
+
+    <script>
+        const arabicLetters = ['أ', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ك', 'ل', 'م', 'ن', 'هـ', 'و', 'ي'];
+        
+        const defaultState = {
+            stages: {
+                qualifiers: { name: "مرحلة التصفيات", count: 84, used: [], boxDetails: {}, shuffledOrder: [], timer: 30, questions: [], players: [], scores: {} },
+                semis: { name: "نصف النهائي", count: 56, used: [], boxDetails: {}, shuffledOrder: [], timer: 30, questions: [], players: [], scores: {} },
+                finals: { name: "النهائي", count: 28, used: [], boxDetails: {}, shuffledOrder: [], timer: 20, questions: [], players: [], scores: {} },
+                tiebreaker: { name: "المرحلة الترجيحية", count: 28, used: [], boxDetails: {}, shuffledOrder: [], timer: 30, questions: [], players: [], scores: {} }
+            }
+        };
+
+        let appData = null;
+        let currentStageKey = null;
+        let currentQuestion = null;
+        let currentBoxIndex = null;
+        let currentBoxPoints = 0;
+        let currentDecision = null;
+        let timerInterval;
+                let timerDelayTimeout;
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function initData() {
+            try {
+                let saved = JSON.parse(localStorage.getItem('ruslanCompetitionData_v3'));
+                if (!saved || !saved.stages) {
+                    appData = JSON.parse(JSON.stringify(defaultState));
+                } else {
+                    appData = saved;
+                    ['qualifiers', 'semis', 'finals', 'tiebreaker'].forEach(key => {
+                        if (!appData.stages[key]) {
+                            appData.stages[key] = JSON.parse(JSON.stringify(defaultState.stages[key]));
+                        }
+                        if(!appData.stages[key].boxDetails) appData.stages[key].boxDetails = {};
+                        if(!appData.stages[key].shuffledOrder) appData.stages[key].shuffledOrder = [];
+                    });
+                }
+            } catch (e) {
+                appData = JSON.parse(JSON.stringify(defaultState));
+            }
+            saveData();
+        }
+
+        initData();
+
+        function renderSettingsUI() {
+            const container = document.getElementById('settings-cards-container');
+            if(!container) return;
+            container.innerHTML = ''; 
+
+            const configs = [
+                {key: 'qualifiers', title: 'إعدادات التصفيات (84 سؤال)', icon: 'fa-users', color: 'ruslan-gold'},
+                {key: 'semis', title: 'إعدادات نصف النهائي (56 سؤال)', icon: 'fa-trophy', color: 'blue-500'},
+                {key: 'finals', title: 'إعدادات النهائي (28 سؤال)', icon: 'fa-crown', color: 'purple-500'},
+                {key: 'tiebreaker', title: 'إعدادات الترجيحية (28 سؤال)', icon: 'fa-balance-scale', color: 'red-500'}
+            ];
+
+            configs.forEach(conf => {
+                const card = document.createElement('div');
+                const borderColor = conf.color === 'ruslan-gold' ? 'border-ruslan-gold' : `border-${conf.color}`;
+                card.className = `bg-white dark:bg-ruslan-navy-light p-6 rounded-xl shadow-lg border-t-4 ${borderColor}`;
+
+                const header = document.createElement('h3');
+                header.className = "text-xl font-bold mb-4 flex items-center gap-2 text-ruslan-navy dark:text-white";
+                const iconColor = conf.color === 'ruslan-gold' ? 'text-ruslan-gold' : `text-${conf.color}`;
+                header.innerHTML = `<i class="fas ${conf.icon} ${iconColor}"></i> ${conf.title}`;
+                card.appendChild(header);
+
+                const fileSec = document.createElement('div');
+                fileSec.className = "mb-4 bg-gray-50 dark:bg-gray-800 p-4 rounded-lg";
+                
+                const fileLabel = document.createElement('label');
+                fileLabel.className = "block text-sm font-bold mb-2 text-gray-700 dark:text-gray-300";
+                fileLabel.innerText = "رفع الأسئلة (Excel):";
+                fileSec.appendChild(fileLabel);
+
+                const fileInput = document.createElement('input');
+                fileInput.type = "file";
+                fileInput.id = `file-${conf.key}`;
+                fileInput.accept = ".xlsx, .xls";
+                const btnColor = conf.color === 'ruslan-gold' ? 'bg-ruslan-navy' : `bg-${conf.color}`;
+                fileInput.className = `block w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:text-white hover:file:bg-opacity-80 ${btnColor} file:bg-opacity-100`;
+                fileInput.onchange = () => processStageExcel(conf.key);
+                fileSec.appendChild(fileInput);
+
+                const statusDiv = document.createElement('div');
+                statusDiv.id = `status-${conf.key}`;
+                statusDiv.className = "text-xs mt-2 font-bold text-gray-500";
+                const qCount = appData.stages[conf.key].questions.length;
+                statusDiv.innerHTML = qCount > 0 ? `<span class="text-green-600">تم ${qCount} سؤال</span>` : `<span class="text-red-500">فارغ</span>`;
+                fileSec.appendChild(statusDiv);
+                
+                card.appendChild(fileSec);
+
+                const playersSec = document.createElement('div');
+                const playersHeader = document.createElement('div');
+                playersHeader.className = "flex justify-between items-center mb-2";
+                playersHeader.innerHTML = `<label class="text-sm font-bold">المتسابقين:</label><span class="text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">${appData.stages[conf.key].players.length}</span>`;
+                playersSec.appendChild(playersHeader);
+
+                const listDiv = document.createElement('div');
+                listDiv.className = "space-y-2 mb-3 max-h-40 overflow-y-auto custom-scrollbar";
+                
+                appData.stages[conf.key].players.forEach((player, idx) => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center gap-2 bg-gray-100 dark:bg-gray-700 p-2 rounded';
+                    
+                    const numSpan = document.createElement('span');
+                    numSpan.className = "text-xs font-bold w-4";
+                    numSpan.innerText = idx + 1;
+                    row.appendChild(numSpan);
+
+                    const nameInput = document.createElement('input');
+                    nameInput.type = "text";
+                    nameInput.value = player;
+                    nameInput.className = "flex-1 bg-transparent border-b border-gray-400 text-sm outline-none";
+                    nameInput.oninput = (e) => updatePlayerMemory(conf.key, idx, e.target.value);
+                    row.appendChild(nameInput);
+
+                    const delBtn = document.createElement('button');
+                    delBtn.className = "text-red-400 hover:text-red-600";
+                    delBtn.innerText = "x";
+                    delBtn.onclick = () => removePlayer(conf.key, idx);
+                    row.appendChild(delBtn);
+
+                    listDiv.appendChild(row);
+                });
+                playersSec.appendChild(listDiv);
+
+                const addBtn = document.createElement('button');
+                addBtn.className = "w-full py-1.5 border border-dashed border-gray-400 text-gray-500 rounded text-sm hover:bg-gray-50 dark:hover:bg-gray-800";
+                addBtn.innerText = "+ إضافة فريق";
+                addBtn.onclick = () => addPlayer(conf.key);
+                playersSec.appendChild(addBtn);
+
+                card.appendChild(playersSec);
+                container.appendChild(card);
+            });
+        }
+
+        function updatePlayerMemory(key, idx, val) {
+            const oldName = appData.stages[key].players[idx];
+            appData.stages[key].players[idx] = val;
+            if (appData.stages[key].scores[oldName]) {
+                const score = appData.stages[key].scores[oldName];
+                delete appData.stages[key].scores[oldName];
+                appData.stages[key].scores[val] = score;
+            }
+        }
+
+        function addPlayer(key) {
+            appData.stages[key].players.push(`فريق ${appData.stages[key].players.length + 1}`);
+            appData.stages[key].scores[appData.stages[key].players[appData.stages[key].players.length-1]] = 0;
+            saveData(); renderSettingsUI();
+        }
+
+        function removePlayer(key, idx) {
+            const name = appData.stages[key].players[idx];
+            appData.stages[key].players.splice(idx, 1);
+            if(appData.stages[key].scores) delete appData.stages[key].scores[name];
+            saveData(); renderSettingsUI();
+        }
+
+        function playSound(type) {
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume().catch(e=>{});
+                const osc = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                osc.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                const now = audioCtx.currentTime;
+
+                if (type === 'click') { osc.frequency.setValueAtTime(800, now); gainNode.gain.exponentialRampToValueAtTime(0.01, now+0.1); osc.start(now); osc.stop(now+0.1); }
+                else if (type === 'flip') { osc.type = 'triangle'; osc.frequency.exponentialRampToValueAtTime(300, now+0.2); gainNode.gain.linearRampToValueAtTime(0, now+0.3); osc.start(now); osc.stop(now+0.3); }
+                else if (type === 'tick') { osc.type = 'square'; osc.frequency.setValueAtTime(1000, now); gainNode.gain.exponentialRampToValueAtTime(0.001, now+0.1); osc.start(now); osc.stop(now+0.1); }
+                else if (type === 'end') { osc.type = 'sawtooth'; osc.frequency.linearRampToValueAtTime(100, now+1); gainNode.gain.linearRampToValueAtTime(0, now+1); osc.start(now); osc.stop(now+1); }
+                else if (type === 'trap') { osc.type = 'sawtooth'; osc.frequency.setValueAtTime(100, now); osc.frequency.linearRampToValueAtTime(50, now+1); gainNode.gain.setValueAtTime(0.5, now); gainNode.gain.linearRampToValueAtTime(0, now+1); osc.start(now); osc.stop(now+1); }
+            } catch (e) {}
+        }
+
+        function hideAllViews() {
+            ['home-view', 'settings-view', 'stage-view', 'scoreboard-view'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+                document.getElementById(id).classList.remove('flex');
+            });
+            document.getElementById('question-modal').classList.remove('flex');
+            document.getElementById('question-modal').style.display = 'none';
+        }
+
+        function goHome() { hideAllViews(); document.getElementById('home-view').classList.remove('hidden'); document.getElementById('home-view').classList.add('flex'); saveData(); }
+        function showSettings() { hideAllViews(); document.getElementById('settings-view').classList.remove('hidden'); document.getElementById('settings-view').classList.add('flex'); renderSettingsUI(); }
+        function showScoreboard() { hideAllViews(); document.getElementById('scoreboard-view').classList.remove('hidden'); document.getElementById('scoreboard-view').classList.add('flex'); renderScoreboard('qualifiers'); }
+
+        // Helper to get box configuration based on stage and index
+        function getBoxConfig(stageKey, index) {
+            // First check if specific configuration exists in loaded questions
+            const stage = appData.stages[stageKey];
+            const loadedQ = (stage.questions && stage.questions[index]) ? stage.questions[index] : null;
+
+            const letter = arabicLetters[index % 28];
+            let colorClass = '';
+            let points = 0;
+            
+            // Default logic if no file loaded or no color specified
+            if (stageKey === 'qualifiers') {
+                if (index < 28) { colorClass = 'box-green'; points = 1; } 
+                else if (index < 56) { colorClass = 'box-yellow'; points = 2; } 
+                else { colorClass = 'box-red'; points = 3; }
+            } else if (stageKey === 'semis') {
+                if (index < 28) { colorClass = 'box-green'; points = 1; } 
+                else { colorClass = 'box-red'; points = 2; }
+            } else if (stageKey === 'finals') {
+                colorClass = 'box-red'; points = 1;
+            } else if (stageKey === 'tiebreaker') {
+                colorClass = 'box-green'; points = 1;
+            }
+            
+            // Override with file data if available
+            if (loadedQ && loadedQ.color) {
+                const c = loadedQ.color.toLowerCase().trim();
+                if(c.includes('green') || c.includes('أخضر') || c.includes('اخضر')) {
+                    colorClass = 'box-green';
+                    points = 1;
+                } else if(c.includes('yellow') || c.includes('أصفر') || c.includes('اصفر')) {
+                    colorClass = 'box-yellow';
+                    points = 2;
+                } else if(c.includes('red') || c.includes('أحمر') || c.includes('احمر')) {
+                    colorClass = 'box-red';
+                    points = 3;
+                }
+            }
+            
+            return { letter, colorClass, points };
+        }
+
+        function openStage(key) {
+            if (!appData || !appData.stages || !appData.stages[key]) { initData(); if (!appData.stages[key]) appData.stages[key] = JSON.parse(JSON.stringify(defaultState.stages[key])); }
+            currentStageKey = key;
+            const stage = appData.stages[key];
+            hideAllViews();
+            document.getElementById('stage-view').classList.remove('hidden');
+            document.getElementById('stage-view').classList.add('flex');
+            document.getElementById('stage-title').innerText = stage.name;
+
+            const grid = document.getElementById('grid-container');
+            const noMsg = document.getElementById('no-questions-msg');
+            const legend = document.getElementById('points-legend');
+            
+            grid.innerHTML = '';
+            // --- تعديل: إضافة الذهب إلى المفتاح ---
+            legend.innerHTML = `
+                <div class="flex items-center gap-2"><div class="w-4 h-4 bg-green-500 rounded"></div><span>نقطة واحدة</span></div>
+                <div class="flex items-center gap-2"><div class="w-4 h-4 bg-yellow-400 rounded"></div><span>نقطتين</span></div>
+                <div class="flex items-center gap-2"><div class="w-4 h-4 bg-red-500 rounded"></div><span>3 نقاط</span></div>
+                <div class="flex items-center gap-2"><div class="w-4 h-4 bg-purple-600 rounded"></div><span>فخ</span></div>
+                <div class="flex items-center gap-2"><div class="w-4 h-4 bg-ruslan-navy border border-yellow-500 rounded"></div><span>ذهب</span></div>
+            `;
+
+            if (!stage.questions || stage.questions.length === 0) {
+                grid.classList.add('hidden'); noMsg.classList.remove('hidden');
+            } else {
+                grid.classList.remove('hidden'); noMsg.classList.add('hidden');
+                
+                let boxIndex = 0;
+                let sections = [];
+                
+                if (key === 'qualifiers') sections = [28, 28, 28];
+                else if (key === 'semis') sections = [28, 28];
+                else sections = [28];
+
+                sections.forEach((count, sectionIdx) => {
+                    const sectionDiv = document.createElement('div');
+                    sectionDiv.className = "grid grid-cols-4 md:grid-cols-7 gap-3 mb-6";
+                    
+                    for(let i=0; i<count; i++) {
+                        const globalIndex = boxIndex;
+                        const config = getBoxConfig(key, globalIndex);
+                        const isUsed = stage.used.includes(globalIndex);
+                        const details = stage.boxDetails[globalIndex];
+
+                        const btn = document.createElement('button');
+                        let classes = `box-btn h-16 md:h-20 rounded-lg text-2xl font-bold shadow-md flex flex-col items-center justify-center transition-all `;
+
+                        if (isUsed && details) {
+                            classes += `used cursor-not-allowed `;
+                            
+                            let content = '';
+                            if (details.status === 'correct') {
+    classes += 'status-correct';
+    content = `<span class="text-lg font-bold truncate w-full text-center px-1">${details.player}</span>`;
+}
+else if (details.status === 'wrong') {
+    classes += 'status-wrong';
+    content = `<span class="text-lg font-bold truncate w-full text-center px-1">${details.player}</span>`;
+}
+else if (details.status === 'trap') {
+    classes += 'status-trap';
+    content = `<i class="fas fa-bomb mb-1 text-2xl"></i><span class="text-lg font-bold">${details.player}</span>`;
+}
+// --- تعديل: عرض الذهب ---
+else if (details.status === 'gold') {
+    classes += 'bg-ruslan-navy text-white border-2 border-yellow-400 ';
+    content = `<i class="fas fa-gift mb-1 text-2xl text-yellow-400"></i><span class="text-lg font-bold">${details.player}</span>`;
+}
+                            // -----------------------
+                            
+                            btn.innerHTML = content;
+                        } else if (isUsed) {
+                             classes += `used bg-gray-300 cursor-not-allowed`;
+                        } else {
+                            classes += `${config.colorClass} border-b-4 `;
+                            if(config.colorClass.includes('yellow')) classes += 'border-yellow-700 hover:text-white';
+                            else classes += 'border-black/20 hover:text-yellow-200';
+                            
+                            btn.innerText = config.letter;
+                            btn.onclick = () => openBox(globalIndex);
+                        }
+                        
+                        btn.className = classes;
+                        sectionDiv.appendChild(btn);
+                        boxIndex++;
+                    }
+                    grid.appendChild(sectionDiv);
+                });
+            }
+        }
+
+        function openBox(index) {
+            const stage = appData.stages[currentStageKey];
+            if(!stage.questions) stage.questions = [];
+            
+            // Get Question from index directly (Row 1 -> Box 1)
+            let qData = stage.questions[index];
+            
+            if(!qData || !qData.q) {
+                currentQuestion = { q: "لم يتم تعيين سؤال لهذا المربع", a: "..." };
+            } else {
+                currentQuestion = qData;
+            }
+
+            currentBoxIndex = index;
+            const config = getBoxConfig(currentStageKey, index);
+            currentBoxPoints = config.points; // Calculated based on color
+
+            const modal = document.getElementById('question-modal');
+            modal.style.display = 'flex'; modal.classList.add('flex');
+            
+            const inner = document.getElementById('card-inner');
+            inner.classList.remove('card-flipped'); inner.style.transform = ''; 
+            
+            document.getElementById('answer-section').classList.add('hidden');
+            document.getElementById('pre-answer-actions').classList.remove('hidden');
+            
+            // --- التوقيت يتم ضبطه الآن عند قلب البطاقة، نعرض هنا الرقم الافتراضي فقط ---
+            document.getElementById('timer-circle').innerText = "--"; 
+            document.getElementById('timer-circle').classList.remove('bg-red-500', 'animate-pulse');
+            
+            // Show points in modal
+            document.getElementById('box-points-display').innerText = `قيمة السؤال: ${currentBoxPoints} نقاط`;
+            
+            playSound('click');
+        }
+
+    // --- تعديل: دالة كشف السؤال مع تأخير 5 ثواني ---
+        function revealQuestion() {
+            if (!currentQuestion) return;
+            playSound('flip');
+            const inner = document.getElementById('card-inner');
+            inner.classList.add('card-flipped');
+            inner.style.transform = 'rotateY(180deg)';
+
+            document.getElementById('question-text').innerText = currentQuestion.q;
+            
+            // تنظيف أي مؤقتات سابقة لتجنب التداخل
+            clearInterval(timerInterval);
+            clearTimeout(timerDelayTimeout);
+
+            // تحديد الوقت حسب اللون
+            let time = 30; // افتراضي
+            const config = getBoxConfig(currentStageKey, currentBoxIndex);
+
+            if (config.colorClass.includes('green') || config.colorClass.includes('box-green')) {
+                time = 20; // الأخضر
+            } else if (config.colorClass.includes('yellow') || config.colorClass.includes('box-yellow')) {
+                time = 15; // الأصفر
+            } else if (config.colorClass.includes('red') || config.colorClass.includes('box-red')) {
+                time = 10; // الأحمر
+            } else {
+                time = appData.stages[currentStageKey].timer || 30;
+            }
+
+            const timerEl = document.getElementById('timer-circle');
+            timerEl.innerText = time; // عرض الوقت كاملاً في البداية
+            
+            // تأخير بدء العد التنازلي لمدة 5 ثواني
+            timerDelayTimeout = setTimeout(() => {
+                timerInterval = setInterval(() => {
+                    time--;
+                    timerEl.innerText = time;
+                    if (time <= 5) { timerEl.classList.add('text-red-500', 'scale-110'); playSound('tick'); }
+                    if (time <= 0) {
+                        clearInterval(timerInterval);
+                        timerEl.classList.add('bg-red-500', 'text-white', 'animate-pulse');
+                        playSound('end');
+                    }
+                }, 1000);
+            }, 5000); // 5000 ملي ثانية = 5 ثواني
+        }
+
+        function stopTimer() { 
+    clearInterval(timerInterval); 
+    clearTimeout(timerDelayTimeout); // تأكيد إيقاف تأخير الـ 5 ثواني
+}
+        
+        function closeModal() { 
+            stopTimer(); 
+            const modal = document.getElementById('question-modal');
+            modal.classList.remove('flex');
+            modal.style.display = 'none';
+            document.getElementById('card-inner').style.transform = '';
+        }
+
+        // --- تعديل: دالة إظهار الإجابة لاكتشاف الذهب ---
+        function showAnswer() {
+            stopTimer();
+            const answerSec = document.getElementById('answer-section');
+            const preActions = document.getElementById('pre-answer-actions');
+            const answerText = document.getElementById('answer-text');
+            
+            answerText.innerText = currentQuestion.a;
+            answerSec.classList.remove('hidden');
+            preActions.classList.add('hidden');
+
+            const qText = currentQuestion.q + " " + currentQuestion.a;
+            const isTrap = qText.includes('فخ');
+            const isGold = qText.includes('ذهب') || qText.includes('ذهبي');
+
+            if (isTrap) {
+                playSound('trap');
+                handleDecision('trap');
+            } else if (isGold) {
+                playSound('click'); 
+                handleDecision('gold');
+            } else {
+                document.getElementById('judge-buttons').classList.remove('hidden');
+                document.getElementById('player-selector').classList.add('hidden');
+            }
+        }
+
+        // --- تعديل: دالة التعامل مع القرار لإضافة خيار الذهب ---
+        function handleDecision(type) {
+            currentDecision = type;
+            document.getElementById('judge-buttons').classList.add('hidden');
+            const selector = document.getElementById('player-selector');
+            selector.classList.remove('hidden');
+            
+            const title = document.getElementById('selector-title');
+            const grid = document.getElementById('players-grid');
+            grid.innerHTML = '';
+
+            if (type === 'correct') title.innerText = "إجابة صحيحة (اسم المتسابق):";
+            else if (type === 'wrong') title.innerText = "إجابة خاطئة (اسم المتسابق):";
+            else if (type === 'trap') title.innerText = "من وقع في الفخ؟";
+            else if (type === 'gold') title.innerText = "لمن الصندوق الذهبي؟";
+
+            const players = appData.stages[currentStageKey].players || [];
+            const validPlayers = players.filter(p => p && p.trim() !== "");
+
+            if (validPlayers.length === 0) {
+                grid.innerHTML = '<p class="col-span-2 text-center text-gray-300 text-sm">لا يوجد لاعبين مسجلين!</p>';
+            }
+
+            validPlayers.forEach(player => {
+                const btn = document.createElement('button');
+                btn.className = 'player-grid-btn';
+                btn.innerText = player;
+                btn.onclick = (e) => { e.stopPropagation(); finalizeBox(player); };
+                grid.appendChild(btn);
+            });
+        }
+
+        function resetDecision() {
+            // إذا كان فخ أو ذهب لا يمكن الرجوع للأزرار لأنها غير موجودة
+            const qText = currentQuestion.q + " " + currentQuestion.a;
+            if (qText.includes('فخ') || qText.includes('ذهب') || qText.includes('ذهبي')) return;
+            
+            document.getElementById('player-selector').classList.add('hidden');
+            document.getElementById('judge-buttons').classList.remove('hidden');
+        }
+
+        // --- تعديل: دالة إنهاء الصندوق لحساب الذهب ---
+        function finalizeBox(player) {
+            const stageKey = currentStageKey;
+            const stage = appData.stages[stageKey];
+            let points = 0;
+            let status = '';
+
+            if (currentDecision === 'correct') { 
+                points = currentBoxPoints; 
+                status = 'correct'; 
+            } else if (currentDecision === 'wrong') { 
+                points = 0; // Usually 0 for wrong unless specified otherwise
+                status = 'wrong'; 
+            } else if (currentDecision === 'trap') {
+                status = 'trap';
+                const match = currentQuestion.a.match(/-?\d+/);
+                points = match ? parseInt(match[0]) : -3;
+            } else if (currentDecision === 'gold') {
+                status = 'gold';
+                // استخراج الرقم من النص للإضافة
+                const match = currentQuestion.a.match(/-?\d+/);
+                points = match ? Math.abs(parseInt(match[0])) : 5; // نضمن أن الرقم موجب للإضافة
+            }
+
+            if (!stage.scores) stage.scores = {};
+            if (!stage.scores[player]) stage.scores[player] = 0;
+            stage.scores[player] += points;
+
+            if (!stage.boxDetails) stage.boxDetails = {};
+            stage.boxDetails[currentBoxIndex] = { status: status, player: player, points: points };
+
+            if (!stage.used.includes(currentBoxIndex)) stage.used.push(currentBoxIndex);
+
+            saveData();
+            closeModal();
+            openStage(stageKey);
+        }
+
+        function processStageExcel(key) {
+            const input = document.getElementById(`file-${key}`);
+            if (!input.files.length) return; 
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    let questions = [];
+                    for (let sheetName of workbook.SheetNames) {
+                        const worksheet = workbook.Sheets[sheetName];
+                        const rows = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+                        if (!rows || rows.length === 0) continue;
+                        
+                        // Find header row or assume first row if columns match
+                        let headerIndex = -1;
+                        let colIndices = { q: -1, a: -1, c: -1 }; // q: question, a: answer, c: color
+                        
+                        // Simple robust column finder
+                        // We iterate all rows to find the header row first
+                        for(let r=0; r<rows.length; r++) {
+                            const row = rows[r];
+                            if(!Array.isArray(row)) continue;
+                            
+                            // Check for headers
+                            for(let c=0; c<row.length; c++) {
+                                const cell = String(row[c]).trim().toLowerCase();
+                                if(cell.includes('سؤال') || cell.includes('السؤال') || cell.includes('question')) colIndices.q = c;
+                                if(cell.includes('جواب') || cell.includes('الجواب') || cell.includes('answer')) colIndices.a = c;
+                                if(cell.includes('لون') || cell.includes('اللون') || cell.includes('color')) colIndices.c = c;
+                            }
+                            
+                            if(colIndices.q !== -1) {
+                                headerIndex = r;
+                                break;
+                            }
+                        }
+
+                        // Parse data rows
+                        const startRow = (headerIndex !== -1) ? headerIndex + 1 : 0;
+                        
+                        for (let r = startRow; r < rows.length; r++) {
+                            const row = rows[r];
+                            if (!Array.isArray(row) || row.length === 0) continue;
+                            
+                            let qStr = "", aStr = "", cStr = "";
+                            
+                            // If we found headers, use them. Else assume standard order: Letter(0), Color(1), Question(2), Answer(3)
+                            if (colIndices.q !== -1) {
+                                if(colIndices.q < row.length) qStr = row[colIndices.q];
+                                if(colIndices.a !== -1 && colIndices.a < row.length) aStr = row[colIndices.a];
+                                if(colIndices.c !== -1 && colIndices.c < row.length) cStr = row[colIndices.c];
+                            } else {
+                                // Fallback: Index 2 is Question, Index 3 is Answer, Index 1 is Color
+                                // Based on user: Letter - Color - Question - Answer
+                                if (row.length > 2) qStr = row[2];
+                                if (row.length > 3) aStr = row[3];
+                                if (row.length > 1) cStr = row[1];
+                            }
+
+                            if (qStr && String(qStr).trim() !== "") {
+                                if (!aStr) aStr = "إجابة غير متوفرة";
+                                questions.push({ q: String(qStr).trim(), a: String(aStr).trim(), color: String(cStr).trim() });
+                            }
+                        }
+                        if (questions.length > 0) break; 
+                    }
+                    if (questions.length > 0) {
+                        appData.stages[key].questions = questions;
+                        saveData(); renderSettingsUI();
+                        alert(`تم بنجاح رفع ${questions.length} سؤال.`);
+                    } else { alert("لم يتم العثور على أسئلة. تأكد من وجود أعمدة: السؤال، الجواب، اللون."); }
+                } catch (err) { alert("خطأ: " + err.message); }
+            };
+            reader.readAsArrayBuffer(input.files[0]);
+        }
+
+        function renderScoreboard(key) {
+            document.querySelectorAll('.sb-tab').forEach(b => b.classList.remove('bg-ruslan-gold', 'text-white'));
+            const container = document.getElementById('scores-container');
+            container.innerHTML = '';
+            const stage = appData.stages[key];
+            if (!stage || stage.players.length === 0) { container.innerHTML = `<div class="col-span-3 text-center text-gray-500 py-10">لا يوجد متسابقين.</div>`; return; }
+            if(!stage.scores) stage.scores = {};
+            
+            // Sort players by score descending
+            const sortedPlayers = stage.players.slice().sort((a, b) => (stage.scores[b] || 0) - (stage.scores[a] || 0));
+
+            sortedPlayers.forEach((player, idx) => {
+                const score = stage.scores[player] || 0;
+                let rankIcon = '';
+                if(idx === 0) rankIcon = '<i class="fas fa-crown text-yellow-500 mb-2 text-2xl"></i>';
+
+                const card = document.createElement('div');
+                card.className = "bg-white dark:bg-ruslan-navy-light rounded-xl shadow-lg p-6 flex flex-col items-center border-t-4 border-ruslan-gold transform hover:scale-105 transition duration-300";
+                card.innerHTML = `${rankIcon}<h3 class="text-3xl font-bold mb-4 text-ruslan-navy dark:text-white truncate w-full text-center">${player}</h3><div class="text-7xl font-black text-ruslan-gold mb-6 score-val" dir="ltr">${score}</div><div class="flex gap-4"><button onclick="changeScore('${key}', '${player}', 1)" class="w-12 h-12 text-xl rounded-full bg-green-100 text-green-600 font-bold shadow hover:bg-green-200">+</button><button onclick="changeScore('${key}', '${player}', -1)" class="w-12 h-12 text-xl rounded-full bg-red-100 text-red-600 font-bold shadow hover:bg-red-200">-</button></div>`;
+                container.appendChild(card);
+            });
+        }
+
+        function changeScore(key, player, delta) {
+            if(!appData.stages[key].scores) appData.stages[key].scores = {};
+            appData.stages[key].scores[player] = (appData.stages[key].scores[player] || 0) + delta;
+            saveData(); renderScoreboard(key);
+        }
+
+        function saveData() { localStorage.setItem('ruslanCompetitionData_v3', JSON.stringify(appData)); }
+        function saveSettings() { saveData(); alert("تم الحفظ!"); renderSettingsUI(); }
+        function resetCompetition() { if(confirm("هل أنت متأكد من تصفير جميع البيانات؟ لا يمكن التراجع عن هذا الإجراء.")) { localStorage.removeItem('ruslanCompetitionData_v3'); location.reload(); } }
+        function toggleDarkMode() { document.documentElement.classList.toggle('dark'); localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light'); }
+        window.onload = function() { if(localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark'); }
+    </script>
+</body>
+</html>
